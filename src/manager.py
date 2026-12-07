@@ -22,9 +22,24 @@ class Manager:
     """
     Manager class responsible for loading data and providing methods
     to manage apartments, tenants, transfers, bills, and apartment events.
+
+    Attributes:
+        parameters (Parameters): Configuration parameters for the manager.
+        apartments (Dict[str, Apartment]): Dictionary of apartments indexed by key.
+        tenants (Dict[str, Tenant]): Dictionary of tenants indexed by key.
+        transfers (List[Transfer]): List of financial transfers.
+        bills (List[Bill]): List of bills for apartments.
+        tenants_blacklist (List[TenantBlacklistEntry]): List of blacklisted tenants.
+        apartment_events (List[ApartmentEvent]): List of apartment-related events.
     """
 
     def __init__(self, parameters: Parameters):
+        """
+        Initialize the Manager with configuration parameters and load data.
+
+        Args:
+            parameters (Parameters): Configuration parameters including file paths and limits.
+        """
         self.parameters = parameters
 
         self.apartments = {}
@@ -37,7 +52,12 @@ class Manager:
         self.load_data()
 
     def load_data(self):
-        """Load data from JSON files specified in the parameters."""
+        """
+        Load data from JSON files specified in the parameters.
+        
+        Loads apartments, tenants, transfers, bills, and tenants blacklist
+        from their respective JSON files into manager's attributes.
+        """
         self.apartments = Apartment.from_json_file(self.parameters.apartments_json_path)
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
         self.transfers = Transfer.from_json_file(self.parameters.transfers_json_path)
@@ -55,7 +75,19 @@ class Manager:
     def generate_apartment_events_report(
         self, apartment_key: str, only_unsolved: bool = True
     ) -> List[ApartmentEvent]:
-        """Generate a report of apartment events for a given apartment key."""
+        """
+        Generate a report of apartment events for a given apartment key.
+
+        Args:
+            apartment_key (str): The unique key identifying the apartment.
+            only_unsolved (bool): If True, return only unsolved events. Default is True.
+
+        Returns:
+            List[ApartmentEvent]: List of apartment events matching the criteria.
+
+        Raises:
+            ValueError: If the apartment key does not exist.
+        """
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
         return [
@@ -66,20 +98,46 @@ class Manager:
         ]
 
     def check_tenants_apartment_keys(self) -> bool:
-        """Check if all tenants have valid apartment keys that exist in the apartments data."""
+        """
+        Check if all tenants have valid apartment keys that exist in the apartments data.
+
+        Returns:
+            bool: True if all tenant apartment keys are valid, False otherwise.
+        """
         for tenant in self.tenants.values():
             if tenant.apartment not in self.apartments:
                 return False
         return True
 
     def get_apartment(self, apartment_key: str) -> Apartment | None:
-        """Get an apartment by its key."""
+        """
+        Get an apartment by its key.
+
+        Args:
+            apartment_key (str): The unique key identifying the apartment.
+
+        Returns:
+            Apartment | None: The apartment object if found, None otherwise.
+        """
         return self.apartments.get(apartment_key, None)
 
     def get_apartment_costs(
         self, apartment_key: str, year: int = None, month: int = None
     ) -> float | None:
-        """Calculate the total costs for a given apartment, optionally filtered by year/month."""
+        """
+        Calculate the total costs for a given apartment, optionally filtered by year/month.
+
+        Args:
+            apartment_key (str): The unique key identifying the apartment.
+            year (int, optional): The year for which to calculate costs. Default is None.
+            month (int, optional): The month (1-12) for which to calculate costs. Default is None.
+
+        Returns:
+            float | None: The total costs in PLN, or None if apartment does not exist.
+
+        Raises:
+            ValueError: If month is not between 1 and 12.
+        """
         if month is not None and (month < 1 or month > 12):
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
@@ -97,7 +155,20 @@ class Manager:
     def get_settlement(
         self, apartment_key: str, year: int, month: int
     ) -> ApartmentSettlement | None:
-        """Get the apartment settlement for a given apartment key, year, and month."""
+        """
+        Get the apartment settlement for a given apartment key, year, and month.
+
+        Args:
+            apartment_key (str): The unique key identifying the apartment.
+            year (int): The year for which to calculate the balance.
+            month (int): The month (1-12) for which to calculate the balance.
+
+        Returns:
+            ApartmentSettlement | None: The settlement object, or None if apartment does not exist.
+
+        Raises:
+            ValueError: If month is not between 1 and 12.
+        """
         if month < 1 or month > 12:
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
@@ -117,7 +188,18 @@ class Manager:
     def create_tenants_settlements(
         self, apartment_settlement: ApartmentSettlement
     ) -> List[TenantSettlement] | None:
-        """Create tenant settlements based on the apartment settlement."""
+        """
+        Create tenant settlements based on the apartment settlement.
+
+        Args:
+            apartment_settlement (ApartmentSettlement): The apartment settlement object.
+
+        Returns:
+            List[TenantSettlement] | None: List of tenant settlements, or None if apartment does not exist.
+
+        Raises:
+            ValueError: If month is not between 1 and 12.
+        """
         if apartment_settlement.month < 1 or apartment_settlement.month > 12:
             raise ValueError("Month must be between 1 and 12")
         if apartment_settlement.apartment not in self.apartments:
@@ -143,7 +225,20 @@ class Manager:
         ]
 
     def get_debtors(self, apartment_key: str, year: int, month: int) -> List[str]:
-        """Get a list of tenant names (debtors) for a given apartment key, year, and month."""
+        """
+        Get a list of tenant names (debtors) for a given apartment key, year, and month.
+
+        Args:
+            apartment_key (str): The unique key identifying the apartment.
+            year (int): The year for which to check debtors.
+            month (int): The month (1-12) for which to check debtors.
+
+        Returns:
+            List[str]: List of tenant names who have outstanding debts.
+
+        Raises:
+            ValueError: If month is not between 1 and 12.
+        """
         if month < 1 or month > 12:
             raise ValueError("Month must be between 1 and 12")
         output = []
@@ -169,7 +264,17 @@ class Manager:
         return output
 
     def calculate_tax(self, year: int, month: int, tax_rate: float) -> float:
-        """Calculate the tax amount based on the total income from transfers."""
+        """
+        Calculate the tax amount based on the total income from transfers.
+
+        Args:
+            year (int): The year for which to calculate tax.
+            month (int): The month for which to calculate tax.
+            tax_rate (float): The tax rate as a decimal (e.g., 0.19 for 19%).
+
+        Returns:
+            float: The annual balance.
+        """
         total_income = sum(
             transfer.amount_pln
             for transfer in self.transfers
@@ -178,7 +283,12 @@ class Manager:
         return round(total_income * tax_rate, 0)
 
     def check_deposits(self) -> float:
-        """Check if the total deposits from tenants cover the total due amounts."""
+        """
+        Check if the total deposits from tenants cover the total due amounts.
+
+        Returns:
+            float: The difference between total deposits received and total deposits due.
+        """
         total_deposits = 0.0
         total_due = 0.0
         for _, tenant in self.tenants.items():
@@ -193,7 +303,15 @@ class Manager:
         return total_deposits - total_due
 
     def get_annual_balance(self, year: int) -> float:
-        """Calculate the annual balance for a given year based on transfers and bills."""
+        """
+        Calculate the annual balance for a given year based on transfers and bills.
+
+        Args:
+            year (int): The year for which to calculate the balance.
+
+        Returns:
+            float: The annual balance.
+        """
         total_income = sum(
             transfer.amount_pln
             for transfer in self.transfers
@@ -205,7 +323,20 @@ class Manager:
         return total_income - total_due
 
     def has_any_bills(self, apartment_key: str, year: int, month: int) -> bool:
-        """Check if there are any bills for a given apartment key, year, and month."""
+        """
+        Check if there are any bills for a given apartment key, year, and month.
+
+        Args:
+            apartment_key (str): The unique key identifying the apartment.
+            year (int): The year to check for bills.
+            month (int): The month (1-12) to check for bills.
+
+        Returns:
+            bool: True if any bills exist for the specified criteria, False otherwise.
+
+        Raises:
+            ValueError: If month is not between 1 and 12 or if apartment key does not exist.
+        """
         if month < 1 or month > 12:
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
@@ -219,7 +350,12 @@ class Manager:
         )
 
     def check_transfers_amount_range(self) -> bool:
-        """Check if all transfers have amounts within the specified range in parameters."""
+        """
+        Check if all transfers have amounts within the specified range in parameters.
+
+        Returns:
+            bool: True if all transfers are within valid range, False otherwise.
+        """
         for transfer in self.transfers:
             if (
                 transfer.amount_pln > self.parameters.max_transfer_pln
@@ -229,13 +365,26 @@ class Manager:
         return True
 
     def check_tenant_blacklist(self, tenant_name: str) -> bool:
-        """Check if a tenant is in the blacklist."""
+        """
+        Check if a tenant is in the blacklist.
+
+        Args:
+            tenant_name (str): The name of the tenant to check.
+
+        Returns:
+            bool: True if tenant is blacklisted, False otherwise.
+        """
         return any(
             entry for entry in self.tenants_blacklist if entry.tenant == tenant_name
         )
 
     def check_transfers_tenant(self) -> bool:
-        """Check if all transfers are associated with valid tenants and their agreement dates."""
+        """
+        Check if all transfers are associated with valid tenants and their agreement dates.
+
+        Returns:
+            bool: True if all transfers are valid, False otherwise.
+        """
         for transfer in self.transfers:
             if transfer.tenant not in self.tenants:
                 return False
